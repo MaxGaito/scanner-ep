@@ -52,7 +52,9 @@ Serve un account aziendale Microsoft 365. Se l'azienda non permette agli utenti 
 
 Non serve creare alcun segreto client.
 
-## 5. Chiave per la lettura automatica
+## 5. Chiave per la lettura automatica (facoltativa, a pagamento)
+
+L'app funziona gratis senza chiave: bordi, tipo e campi si impostano a mano. La lettura automatica usa l'API di Claude, a pagamento a consumo e separata dagli abbonamenti Claude; serve un credito prepagato.
 
 1. Vai su https://console.anthropic.com (verifica prima con l'IT se esiste già un account aziendale).
 2. API Keys → Create Key, nome `scanner-ep`.
@@ -71,7 +73,7 @@ Su iPhone l'app installata ha dati separati da Safari: fai la configurazione apr
 ## 7. Configurare l'app
 
 1. Tocca ⚙ (Impostazioni).
-2. Incolla la chiave API (per non digitarla, inviala a te stesso via mail o Teams e copiala dal telefono).
+2. Uso gratuito: lascia vuoto il campo «Chiave API Anthropic». Con lettura automatica: incolla la chiave (per non digitarla, inviala a te stesso via mail o Teams e copiala dal telefono).
 3. Modalità Condividi: lascia vuoti i campi della sezione «OneDrive diretto» e premi "Salva impostazioni".
 4. Solo per OneDrive diretto: incolla ID applicazione, ID directory e percorso della cartella; controlla che l'"URI di reindirizzamento" mostrato sia identico a quello registrato su Entra; "Accedi a Microsoft"; "Verifica cartella" (deve comparire «Cartella trovata»); "Salva impostazioni".
 5. Fai una scansione di prova.
@@ -79,7 +81,8 @@ Su iPhone l'app installata ha dati separati da Safari: fai la configurazione apr
 ## 8. Uso
 
 1. "Scansiona documento" → scatta la foto.
-2. L'app ritaglia e raddrizza la pagina, riconosce il tipo e propone il nome.
+2. Senza chiave API: trascina i 4 cerchi sugli angoli del foglio → Applica → scegli il tipo → scrivi sigla o codice e targa. Il nome si compone da solo.
+   Con chiave API: l'app ritaglia e raddrizza la pagina, riconosce il tipo e propone il nome.
 3. I campi in giallo sono letti con incertezza: controllali. Puoi correggere ogni campo, cambiare tipo, ritagliare a mano, ruotare o aggiungere pagine.
 4. Modalità Condividi: "Salva / Condividi" → "Condividi" → scegli OneDrive → scegli la cartella → Carica. Su iPhone puoi anche usare "Salva in File" → OneDrive. In alternativa "Scarica il PDF".
 5. Modalità OneDrive diretto: "Salva su OneDrive". Se il nome esiste già, l'app chiede se salvare con un nome diverso o sostituire.

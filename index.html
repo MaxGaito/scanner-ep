@@ -206,8 +206,8 @@ h2.sec{font-size:.95rem;font-weight:650;color:var(--muted);margin:24px 0 8px}
       </div>
     </div>
     <div class="card">
-      <h2>Lettura automatica</h2>
-      <p>La foto viene inviata all’API di Claude (Anthropic) per leggere tipo, codici e targa. La chiave resta salvata solo su questo telefono.</p>
+      <h2>Lettura automatica (facoltativa, a pagamento)</h2>
+      <p>Lascia vuoto per usare l’app gratis: bordi, tipo e campi li imposti tu. Con una chiave API di Claude (Anthropic) la foto viene letta in automatico; la chiave resta salvata solo su questo telefono.</p>
       <label class="field"><span>Chiave API Anthropic</span><input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
       <label class="field"><span>Modello</span><input id="sModel" autocomplete="off" spellcheck="false"></label>
       <label class="check"><input type="checkbox" id="sEnhance"> Schiarisci lo sfondo della pagina</label>
@@ -502,7 +502,7 @@ function fillFromRaw() {
     st[k] = n.v;
     if (!n.ok) st.dubbi.add(k);
   });
-  fieldsFor(st.tipo).forEach(([k]) => { if (!st[k]) st.dubbi.add(k); });
+  if (autoMode()) fieldsFor(st.tipo).forEach(([k]) => { if (!st[k]) st.dubbi.add(k); });
 }
 function buildName() {
   if (!TYPES.includes(st.tipo)) return '';
@@ -625,9 +625,11 @@ async function processPhoto(file, isAdd) {
   try {
     const src = await loadToCanvas(file, 3000);
     let r = null;
-    busy(isAdd ? 'Individuo i bordi della pagina…' : 'Leggo il documento…');
-    try { r = await analyze(scaleCanvas(src, 1568).toDataURL('image/jpeg', 0.85)); }
-    catch (e) { toast('Lettura automatica non riuscita: ' + e.message + '. Puoi compilare a mano.', true); }
+    if (autoMode()) {
+      busy(isAdd ? 'Individuo i bordi della pagina…' : 'Leggo il documento…');
+      try { r = await analyze(scaleCanvas(src, 1568).toDataURL('image/jpeg', 0.85)); }
+      catch (e) { toast('Lettura automatica non riuscita: ' + e.message + '. Puoi compilare a mano.', true); }
+    }
     const page = { src, q: validQuad(r && r.angoli) || DEFAULT_Q, rot: 0 };
     busy('Raddrizzo la pagina…'); await tick();
     renderPage(page);
@@ -640,6 +642,7 @@ async function processPhoto(file, isAdd) {
       if (st.tipo === 'ALTRO' && r && TYPES.includes(r.tipo)) applyResult(r);
     }
     renderReview();
+    if (!autoMode()) { idle(); openCrop(pages.indexOf(page)); }  // senza lettura automatica: bordi a mano subito
   } catch (e) {
     toast('Errore: ' + e.message, true);
   } finally { idle(); }
@@ -668,7 +671,7 @@ function renderReview() {
   $$('#types button').forEach(b => b.classList.toggle('on', b.dataset.t === st.tipo));
   $('#types').classList.toggle('need', st.tipo === 'ALTRO');
   const w = $('#typeWarn');
-  if (st.tipo === 'ALTRO') { w.textContent = 'Non ho riconosciuto il tipo di documento: sceglilo tu.'; w.classList.remove('hidden'); }
+  if (st.tipo === 'ALTRO') { w.textContent = autoMode() ? 'Non ho riconosciuto il tipo di documento: sceglilo tu.' : 'Scegli il tipo di documento, poi scrivi i campi.'; w.classList.remove('hidden'); }
   else if (st.unsure) { w.textContent = 'Tipo riconosciuto con poca sicurezza: controlla che sia giusto.'; w.classList.remove('hidden'); }
   else w.classList.add('hidden');
 
@@ -785,6 +788,7 @@ async function save() {
    Il PDF viene passato al menu Condividi del telefono: si sceglie OneDrive e la cartella.
    Il pulsante «Condividi» chiama navigator.share direttamente nel tocco, come richiedono i browser. */
 const directMode = () => !!S.get('client');
+const autoMode = () => !!S.get('apikey');
 function finishSaved(fileName, msg) {
   addRecent(fileName); toast(msg);
   pages = []; resetState(); show('vHome'); refreshStatus();
@@ -864,8 +868,8 @@ async function refreshStatus() {
     const s = document.createElement('span'); s.textContent = text; el.appendChild(s);
     if (btn) { const b = document.createElement('button'); b.textContent = btn; b.onclick = fn; el.appendChild(b); }
   };
-  const noKey = S.get('apikey') ? '' : ' Lettura automatica disattivata: manca la chiave API.';
-  if (!directMode()) return set(S.get('apikey') ? 'ok' : 'warn', 'Dopo la scansione salvi con Condividi › OneDrive.' + noKey, S.get('apikey') ? '' : 'Apri', () => { fillSettings(); show('vSettings'); });
+  const noKey = autoMode() ? '' : ' Bordi, tipo e campi li imposti tu.';
+  if (!directMode()) return set('ok', 'Dopo la scansione salvi con Condividi › OneDrive.' + noKey);
   if (!S.get('folder')) return set('warn', 'Indica la cartella OneDrive nelle impostazioni.', 'Apri', () => { fillSettings(); show('vSettings'); });
   const tok = await getToken();
   if (!tok) return set('warn', 'OneDrive non collegato.', 'Accedi', login);
