@@ -190,8 +190,8 @@ h2.sec{font-size:.95rem;font-weight:650;color:var(--muted);margin:24px 0 8px}
   <!-- IMPOSTAZIONI -->
   <section id="vSettings" class="settings hidden">
     <div class="card">
-      <h2>OneDrive</h2>
-      <p>Dati che ottieni registrando l’app su Microsoft Entra (vedi la guida).</p>
+      <h2>OneDrive diretto (facoltativo)</h2>
+      <p>Lascia vuoto per salvare con il menu Condividi del telefono. Compila solo se l’app è registrata su Microsoft Entra: il PDF andrà in OneDrive con un tocco.</p>
       <label class="field"><span>ID applicazione (client)</span><input id="sClient" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
       <label class="field"><span>ID directory (tenant)</span><input id="sTenant" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
       <label class="field"><span>Cartella in OneDrive</span><input id="sFolder" autocomplete="off" spellcheck="false" placeholder="Es. Scansioni documenti"></label>
@@ -646,6 +646,7 @@ async function processPhoto(file, isAdd) {
 }
 
 function renderReview() {
+  $('#btnSave').textContent = directMode() ? 'Salva su OneDrive' : 'Salva / Condividi';
   // pagine
   const box = $('#pages'); box.innerHTML = '';
   pages.forEach((p, i) => {
@@ -776,7 +777,40 @@ async function save() {
   busy('Creo il PDF…'); await tick();
   let blob;
   try { blob = buildPdf(); } catch (e) { idle(); toast('PDF non creato: ' + e.message, true); return; }
-  await doUpload(blob, name + '.pdf', 'fail');
+  if (directMode()) await doUpload(blob, name + '.pdf', 'fail');
+  else { idle(); sharePdf(blob, name + '.pdf'); }
+}
+
+/* ---------- modalità Condividi (senza Entra) ----------
+   Il PDF viene passato al menu Condividi del telefono: si sceglie OneDrive e la cartella.
+   Il pulsante «Condividi» chiama navigator.share direttamente nel tocco, come richiedono i browser. */
+const directMode = () => !!S.get('client');
+function finishSaved(fileName, msg) {
+  addRecent(fileName); toast(msg);
+  pages = []; resetState(); show('vHome'); refreshStatus();
+}
+function downloadPdf(blob, fileName) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function sharePdf(blob, fileName) {
+  const file = new File([blob], fileName, { type: 'application/pdf' });
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  $('#modalText').textContent = canShare
+    ? `PDF pronto: «${fileName}». Tocca Condividi, scegli OneDrive e la cartella di destinazione.`
+    : `PDF pronto: «${fileName}». Questo browser non permette di condividerlo: scaricalo e caricalo su OneDrive.`;
+  const box = $('#modalBtns'); box.innerHTML = '';
+  const close = () => $('#modal').classList.add('hidden');
+  const btn = (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; b.className = cls; b.onclick = fn; box.appendChild(b); };
+  if (canShare) btn('Condividi', 'primary', () => {
+    navigator.share({ files: [file] })
+      .then(() => { close(); finishSaved(fileName, 'PDF condiviso: ' + fileName); })
+      .catch(e => { if (e && e.name === 'AbortError') return; close(); toast('Condivisione non riuscita: ' + e.message, true); });
+  });
+  btn('Scarica il PDF', canShare ? 'secondary' : 'primary', () => { downloadPdf(blob, fileName); close(); finishSaved(fileName, 'PDF scaricato: ' + fileName); });
+  btn('Annulla', 'secondary', close);
+  $('#modal').classList.remove('hidden');
 }
 async function doUpload(blob, fileName, behavior) {
   busy('Carico su OneDrive…');
@@ -830,10 +864,12 @@ async function refreshStatus() {
     const s = document.createElement('span'); s.textContent = text; el.appendChild(s);
     if (btn) { const b = document.createElement('button'); b.textContent = btn; b.onclick = fn; el.appendChild(b); }
   };
-  if (!S.get('client') || !S.get('folder')) return set('warn', 'Completa le impostazioni per collegare OneDrive.', 'Apri', () => { fillSettings(); show('vSettings'); });
+  const noKey = S.get('apikey') ? '' : ' Lettura automatica disattivata: manca la chiave API.';
+  if (!directMode()) return set(S.get('apikey') ? 'ok' : 'warn', 'Dopo la scansione salvi con Condividi › OneDrive.' + noKey, S.get('apikey') ? '' : 'Apri', () => { fillSettings(); show('vSettings'); });
+  if (!S.get('folder')) return set('warn', 'Indica la cartella OneDrive nelle impostazioni.', 'Apri', () => { fillSettings(); show('vSettings'); });
   const tok = await getToken();
   if (!tok) return set('warn', 'OneDrive non collegato.', 'Accedi', login);
-  set('ok', `Salvo in OneDrive › ${folderPath()}` + (S.get('apikey') ? '' : ' (lettura automatica disattivata: manca la chiave API)'));
+  set('ok', `Salvo in OneDrive › ${folderPath()}.` + noKey);
 }
 
 /* ---------- impostazioni ---------- */
