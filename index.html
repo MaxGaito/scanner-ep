@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0E4C5A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanner EP">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Scanner documenti EP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --bg:#E6EBEB; --surface:#FFFFFF; --ink:#16242A; --muted:#55666C; --line:#C9D3D4;
+  --brand:#0E4C5A; --brand-ink:#FFFFFF; --signal:#F2B705; --signal-bg:#FFF4CC; --danger:#B42318;
+  --ok:#1E7A46;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1A1D; --surface:#18272B; --ink:#E7EEEF; --muted:#9AAEB3; --line:#2C3F44;
+    --brand:#4FB3C6; --brand-ink:#06252C; --signal:#F2B705; --signal-bg:#3A3110; --danger:#F07167; --ok:#5CC28A;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+.hidden{display:none!important}
+
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--brand);color:var(--brand-ink)}
+.top h1{flex:1;margin:0;font-size:1.1rem;font-weight:700;letter-spacing:.01em}
+.icon{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:1.35rem;display:grid;place-items:center}
+.icon:active{background:rgba(255,255,255,.15)}
+
+main{max-width:560px;margin:0 auto;padding:16px 16px 120px}
+h2.sec{font-size:.95rem;font-weight:650;color:var(--muted);margin:24px 0 8px}
+
+.status{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface);border-left:5px solid var(--line);border-radius:4px;font-size:.95rem}
+.status.ok{border-left-color:var(--ok)} .status.warn{border-left-color:var(--signal)}
+.status span{flex:1}
+.status button{border:1px solid var(--brand);background:transparent;color:var(--brand);border-radius:8px;padding:6px 12px;font-weight:600}
+
+.scanbtn{margin-top:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:46vh;border-radius:18px;background:var(--brand);color:var(--brand-ink);font-size:1.3rem;font-weight:700;text-align:center;position:relative;user-select:none}
+.scanbtn:active{filter:brightness(.92)}
+.scanbtn svg{width:96px;height:96px}
+.hint{color:var(--muted);font-size:.92rem;margin:10px 4px 0}
+.recent{list-style:none;margin:0;padding:0}
+.recent li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:.95rem}
+.recent li b{font-weight:600;word-break:break-all}
+.recent li small{color:var(--muted);white-space:nowrap}
+.empty{color:var(--muted);font-size:.92rem}
+
+.pages{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}
+.page{flex:0 0 132px;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}
+.page img{display:block;width:100%;height:170px;object-fit:contain;background:#fff}
+.page .pn{position:absolute;top:6px;left:6px;background:var(--brand);color:var(--brand-ink);font-size:.75rem;font-weight:700;border-radius:20px;padding:1px 8px}
+.pbtns{display:flex;border-top:1px solid var(--line)}
+.pbtns button{flex:1;border:0;background:transparent;padding:8px 0;font-size:.78rem;color:var(--brand);font-weight:600}
+.pbtns button+button{border-left:1px solid var(--line)}
+.addpage{flex:0 0 100px;display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:8px;color:var(--muted);font-size:.85rem;font-weight:600;padding:8px}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{min-height:48px;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;font-size:.9rem;font-weight:600;padding:4px}
+.seg button.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.seg.need button{border-color:var(--signal)}
+.warn{margin:8px 0 0;padding:8px 12px;background:var(--signal-bg);border-left:4px solid var(--signal);font-size:.9rem;border-radius:4px}
+
+.field{display:block;margin-top:14px}
+.field>span{display:block;font-size:.88rem;color:var(--muted);margin-bottom:4px;font-weight:600}
+.field input{width:100%;min-height:50px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);font-size:1.15rem;font-weight:600;letter-spacing:.03em}
+.field.up input{text-transform:uppercase}
+.field input::placeholder{text-transform:none;font-weight:400;letter-spacing:0;color:var(--muted);opacity:.7}
+.field.dubbio input{border-color:var(--signal);background:var(--signal-bg);box-shadow:0 0 0 3px color-mix(in srgb,var(--signal) 35%,transparent)}
+.field.dubbio>span::after{content:" · da controllare";color:var(--ink)}
+.settings .field input{font-size:1rem;font-weight:400;letter-spacing:0}
+
+/* Il nome file è l’elemento centrale: un’etichetta come quella sul dorso di un raccoglitore */
+.fname{background:var(--surface);border:2px solid var(--ink);border-radius:4px;padding:14px 16px;font-size:1.35rem;font-weight:800;letter-spacing:.02em;word-break:break-word;min-height:62px;position:relative}
+.fname small{font-weight:500;color:var(--muted);font-size:.95rem}
+.fname.empty-name{border-style:dashed;border-color:var(--line);color:var(--muted);font-weight:500;font-size:1rem}
+.note{font-size:.88rem;color:var(--muted);margin:8px 2px 0}
+
+.actions{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%);z-index:4}
+.actions .big{display:block;width:100%;max-width:528px;margin:0 auto}
+.primary{border:0;background:var(--brand);color:var(--brand-ink);border-radius:12px;font-weight:700}
+.big{min-height:56px;font-size:1.1rem}
+.secondary{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;font-weight:600;min-height:48px;padding:0 14px}
+
+.settings .card{background:var(--surface);border-radius:12px;padding:4px 16px 16px;margin-bottom:16px}
+.settings h2{font-size:1.05rem;margin:14px 0 0}
+.settings p{font-size:.9rem;color:var(--muted);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.redir{margin-top:14px;font-size:.88rem}
+.redir code{display:block;margin:4px 0 6px;padding:8px;background:var(--bg);border-radius:6px;word-break:break-all;font-size:.85rem}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:.95rem}
+.check input{width:22px;height:22px}
+
+.overlay{position:fixed;inset:0;z-index:20}
+.busy{background:rgba(10,25,30,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:16px;font-weight:600}
+.spinner{width:52px;height:52px;border:5px solid rgba(255,255,255,.25);border-top-color:var(--signal);border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spinner{animation-duration:3s}}
+
+.modal{background:rgba(10,25,30,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.modal .card{background:var(--surface);border-radius:16px;padding:18px;width:100%;max-width:528px;margin-bottom:env(safe-area-inset-bottom,0px)}
+.modal p{margin:0 0 14px;font-size:1rem}
+.modal .btns{display:flex;flex-direction:column;gap:8px}
+.modal .btns button{min-height:50px}
+
+.crop{background:#0B1416;display:flex;flex-direction:column;color:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.crop .msg{padding:10px 16px;font-size:.92rem;text-align:center;color:#cfdcdf}
+.croparea{flex:1;display:grid;place-items:center;overflow:hidden;touch-action:none}
+.cropstage{position:relative}
+.cropstage img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.cropstage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cropstage polygon{fill:rgba(242,183,5,.12);stroke:#F2B705;stroke-width:2.5}
+.handle{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #F2B705;background:rgba(242,183,5,.25);touch-action:none}
+.handle::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#F2B705}
+.cropbar{display:flex;gap:8px;padding:12px 16px}
+.cropbar button{flex:1;min-height:50px;border-radius:12px;font-weight:700}
+.cropbar .ghost{border:1.5px solid #4a5d62;background:transparent;color:#fff}
+.cropbar .primary{background:#F2B705;color:#1b1600}
+
+.preview{background:#0B1416;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.preview .pv{flex:1;overflow:auto;display:grid;place-items:center;padding:8px}
+.preview img{max-width:100%;background:#fff}
+.preview .cropbar button{flex:1}
+
+.toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:30;max-width:528px;margin:0 auto;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;font-size:.95rem}
+.toast.err{background:var(--danger);color:#fff}
+</style>
+</head>
+<body>
+<header class="top">
+  <button id="btnBack" class="icon hidden" aria-label="Indietro">&#8592;</button>
+  <h1 id="title">Scanner documenti</h1>
+  <button id="btnSettings" class="icon" aria-label="Impostazioni">&#9881;</button>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="vHome">
+    <div id="status" class="status"><span>Controllo il collegamento…</span></div>
+    <label class="scanbtn" for="inPhoto" tabindex="0">
+      <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true">
+        <path d="M10 28V14h14M72 14h14v14M86 68v14H72M24 82H10V68"/>
+        <rect x="28" y="24" width="40" height="48" rx="3"/>
+        <path d="M36 38h24M36 48h24M36 58h14"/>
+      </svg>
+      Scansiona documento
+    </label>
+    <input id="inPhoto" type="file" accept="image/*" capture="environment" hidden>
+    <p class="hint">Appoggia il foglio su un piano scuro, con buona luce, e inquadralo tutto.</p>
+    <h2 class="sec">Ultimi salvataggi</h2>
+    <ul id="recent" class="recent"></ul>
+  </section>
+
+  <!-- VERIFICA -->
+  <section id="vReview" class="hidden">
+    <div id="pages" class="pages"></div>
+    <input id="inAdd" type="file" accept="image/*" capture="environment" hidden>
+
+    <h2 class="sec">Tipo di documento</h2>
+    <div id="types" class="seg">
+      <button data-t="RAP">Rapportino</button>
+      <button data-t="FIR_DIGITALE">FIR digitale</button>
+      <button data-t="FIR_CARTACEO">FIR cartaceo</button>
+    </div>
+    <p id="typeWarn" class="warn hidden"></p>
+
+    <div id="fields"></div>
+
+    <h2 class="sec">Nome del file</h2>
+    <div id="fname" class="fname"></div>
+    <p id="doubtNote" class="note hidden">I campi in giallo sono stati letti con incertezza: controllali prima di salvare.</p>
+
+    <div class="actions"><button id="btnSave" class="primary big">Salva su OneDrive</button></div>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section id="vSettings" class="settings hidden">
+    <div class="card">
+      <h2>OneDrive</h2>
+      <p>Dati che ottieni registrando l’app su Microsoft Entra (vedi la guida).</p>
+      <label class="field"><span>ID applicazione (client)</span><input id="sClient" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+      <label class="field"><span>ID directory (tenant)</span><input id="sTenant" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+      <label class="field"><span>Cartella in OneDrive</span><input id="sFolder" autocomplete="off" spellcheck="false" placeholder="Es. Scansioni documenti"></label>
+      <div class="redir">URI di reindirizzamento da registrare su Entra:
+        <code id="sRedirect"></code>
+        <button id="btnCopyRedirect" class="secondary">Copia</button>
+      </div>
+      <div class="row">
+        <button id="btnLogin" class="primary" style="min-height:48px;padding:0 16px">Accedi a Microsoft</button>
+        <button id="btnCheck" class="secondary">Verifica cartella</button>
+        <button id="btnLogout" class="secondary">Esci</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Lettura automatica</h2>
+      <p>La foto viene inviata all’API di Claude (Anthropic) per leggere tipo, codici e targa. La chiave resta salvata solo su questo telefono.</p>
+      <label class="field"><span>Chiave API Anthropic</span><input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+      <label class="field"><span>Modello</span><input id="sModel" autocomplete="off" spellcheck="false"></label>
+      <label class="check"><input type="checkbox" id="sEnhance"> Schiarisci lo sfondo della pagina</label>
+    </div>
+    <button id="btnSaveSettings" class="primary big" style="width:100%">Salva impostazioni</button>
+  </section>
+</main>
+
+<!-- Ritaglio manuale -->
+<div id="vCrop" class="overlay crop hidden">
+  <div class="msg">Trascina i quattro cerchi sugli angoli del foglio</div>
+  <div id="cropArea" class="croparea">
+    <div id="cropStage" class="cropstage">
+      <img id="cropImg" alt="">
+      <svg id="cropSvg"><polygon id="cropPoly"/></svg>
+      <div class="handle" data-i="0"></div><div class="handle" data-i="1"></div>
+      <div class="handle" data-i="2"></div><div class="handle" data-i="3"></div>
+    </div>
+  </div>
+  <div class="cropbar">
+    <button id="cropCancel" class="ghost">Annulla</button>
+    <button id="cropFull" class="ghost">Foto intera</button>
+    <button id="cropOk" class="primary">Applica</button>
+  </div>
+</div>
+
+<!-- Anteprima pagina -->
+<div id="vPreview" class="overlay preview hidden">
+  <div class="pv"><img id="prevImg" alt="Anteprima pagina"></div>
+  <div class="cropbar"><button id="prevClose" class="primary">Chiudi anteprima</button></div>
+</div>
+
+<div id="busy" class="overlay busy hidden"><div class="spinner"></div><p id="busyText"></p></div>
+<div id="modal" class="overlay modal hidden"><div class="card"><p id="modalText"></p><div id="modalBtns" class="btns"></div></div></div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Scanner documenti – Ecologica Piemontese
+   Versione 1 (base): foto → ritaglio → lettura → nome → PDF → OneDrive
+   ========================================================= */
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const SCOPES = 'openid profile offline_access Files.ReadWrite';
+const TYPES = ['RAP', 'FIR_DIGITALE', 'FIR_CARTACEO'];
+const FULL_Q = [[0,0],[1,0],[1,1],[0,1]];
+const DEFAULT_Q = [[.05,.05],[.95,.05],[.95,.95],[.05,.95]];
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const tick = () => new Promise(r => setTimeout(r, 30));
+
+/* ---------- impostazioni locali ---------- */
+const S = {
+  get(k, d = '') { try { const v = localStorage.getItem('ep_' + k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ep_' + k, v); } catch {} },
+  del(k) { try { localStorage.removeItem('ep_' + k); } catch {} }
+};
+
+/* ---------- IndexedDB: tiene il PDF se serve rifare l’accesso ---------- */
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('ep-scanner', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbOp(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const t = db.transaction('kv', mode); const req = fn(t.objectStore('kv'));
+    t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error);
+  });
+}
+const idbSet = (k, v) => idbOp('readwrite', s => s.put(v, k));
+const idbGet = k => idbOp('readonly', s => s.get(k));
+const idbDel = k => idbOp('readwrite', s => s.delete(k));
+
+/* ---------- interfaccia di base ---------- */
+let toastTimer;
+function toast(msg, err = false) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 6000 : 3500);
+}
+function busy(text) { $('#busyText').textContent = text; $('#busy').classList.remove('hidden'); }
+function idle() { $('#busy').classList.add('hidden'); }
+function ask(text, buttons) {
+  return new Promise(res => {
+    $('#modalText').textContent = text;
+    const box = $('#modalBtns'); box.innerHTML = '';
+    buttons.forEach(([label, val, cls]) => {
+      const b = document.createElement('button'); b.textContent = label; b.className = cls || 'secondary';
+      b.onclick = () => { $('#modal').classList.add('hidden'); res(val); };
+      box.appendChild(b);
+    });
+    $('#modal').classList.remove('hidden');
+  });
+}
+let view = 'vHome';
+function show(id) {
+  ['vHome', 'vReview', 'vSettings'].forEach(v => $('#' + v).classList.toggle('hidden', v !== id));
+  view = id;
+  $('#btnBack').classList.toggle('hidden', id === 'vHome');
+  $('#btnSettings').classList.toggle('hidden', id !== 'vHome');
+  $('#title').textContent = { vHome: 'Scanner documenti', vReview: 'Verifica e salva', vSettings: 'Impostazioni' }[id];
+  window.scrollTo(0, 0);
+}
+
+/* =========================================================
+   ACCESSO MICROSOFT (OAuth 2.0, codice + PKCE, senza segreti)
+   ========================================================= */
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const authBase = () => `https://login.microsoftonline.com/${S.get('tenant') || 'organizations'}/oauth2/v2.0`;
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function login() {
+  if (!S.get('client')) { toast('Inserisci prima l’ID applicazione nelle impostazioni', true); show('vSettings'); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  S.set('pkce', verifier); S.set('state', state);
+  const p = new URLSearchParams({
+    client_id: S.get('client'), response_type: 'code', redirect_uri: redirectUri(), response_mode: 'query',
+    scope: SCOPES, code_challenge: challenge, code_challenge_method: 'S256', state, prompt: 'select_account'
+  });
+  location.href = authBase() + '/authorize?' + p;
+}
+async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', redirectUri());
+  if (q.get('error')) throw new Error(q.get('error_description') || q.get('error'));
+  if (q.get('state') !== S.get('state')) throw new Error('risposta non valida, riprova');
+  await tokenRequest({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirectUri(), code_verifier: S.get('pkce') });
+  S.del('pkce'); S.del('state');
+  toast('Collegato a OneDrive');
+}
+async function tokenRequest(params) {
+  const body = new URLSearchParams({ client_id: S.get('client'), scope: SCOPES, ...params });
+  const r = await fetch(authBase() + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description ? j.error_description.split('\r\n')[0] : (j.error || 'errore di accesso'));
+  S.set('at', j.access_token); S.set('exp', String(Date.now() + (j.expires_in - 120) * 1000));
+  if (j.refresh_token) S.set('rt', j.refresh_token);
+  return j.access_token;
+}
+async function getToken() {
+  if (S.get('at') && Date.now() < +S.get('exp', '0')) return S.get('at');
+  if (S.get('rt')) {
+    try { return await tokenRequest({ grant_type: 'refresh_token', refresh_token: S.get('rt') }); }
+    catch { S.del('rt'); }
+  }
+  return null;
+}
+function logout() { ['at', 'exp', 'rt'].forEach(S.del); }
+
+/* ---------- OneDrive (Microsoft Graph) ---------- */
+const folderPath = () => (S.get('folder') || '').trim().replace(/^\/+|\/+$/g, '');
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+
+async function uploadPdf(blob, name, behavior) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const tok = await getToken();
+    if (!tok) { const e = new Error('accesso richiesto'); e.needLogin = true; throw e; }
+    const path = (folderPath() ? folderPath() + '/' : '') + name;
+    const url = 'https://graph.microsoft.com/v1.0/me/drive/root:/' + encPath(path) +
+      ':/content?@microsoft.graph.conflictBehavior=' + behavior;
+    const r = await fetch(url, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/pdf' }, body: blob });
+    if (r.status === 401) { S.del('at'); S.del('exp'); continue; }
+    if (r.status === 409) { const e = new Error('file già presente'); e.conflict = true; throw e; }
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch {} throw new Error('OneDrive: ' + (m || 'errore ' + r.status)); }
+    return r.json();
+  }
+  const e = new Error('accesso richiesto'); e.needLogin = true; throw e;
+}
+async function checkFolder() {
+  const tok = await getToken();
+  if (!tok) { toast('Prima accedi a Microsoft', true); return; }
+  if (!folderPath()) { toast('Scrivi il nome della cartella', true); return; }
+  const r = await fetch('https://graph.microsoft.com/v1.0/me/drive/root:/' + encPath(folderPath()), { headers: { Authorization: 'Bearer ' + tok } });
+  if (r.ok) { const j = await r.json(); toast(j.folder ? `Cartella trovata: «${j.name}»` : 'Il percorso esiste ma non è una cartella', !j.folder); }
+  else if (r.status === 404) toast('Cartella non trovata in OneDrive: controlla il nome e il percorso', true);
+  else toast('Verifica non riuscita (errore ' + r.status + ')', true);
+}
+
+/* =========================================================
+   LETTURA DEL DOCUMENTO (API Claude)
+   ========================================================= */
+const PROMPT = `Leggi la foto di un documento di Ecologica Piemontese S.r.l. e restituisci SOLO un oggetto JSON, senza testo prima o dopo e senza blocchi di codice.
+
+Tipi possibili:
+- "RAP": Rapportino di Ecologica Piemontese. "sigla" = valore scritto a mano nel campo "Rapportino NR" in alto a destra: di solito 1 o 2 lettere, trattino, numero (es. Y-149, JB-196); a volte una parola (es. PADANIA). "targa" = targa scritta a mano nella tabella dei mezzi impiegati, nella riga "Canal Jet".
+- "FIR_DIGITALE": ha il titolo "Formulario Rifiuti" e la scritta "Copia FIR digitale". "codice" = in alto a destra, inizia con SWJGM, poi 6 cifre e 2 lettere. "targa" = riquadro 9 "Trasporto", voce "Targa automezzo".
+- "FIR_CARTACEO": ha il titolo "Modello di documento unico, articolo 35 lettera e-bis". "codice" = in alto a sinistra in "Serie e numero", inizia con WQFR, poi 6 cifre e 1 lettera. "targa" = in alto a destra vicino a "Targa automezzo", scritta a mano.
+- "ALTRO": nessuno dei precedenti, oppure non riconoscibile.
+
+Regole:
+- Le targhe italiane hanno 2 lettere, 3 cifre, 2 lettere (es. FR702AM) e non usano le lettere I, O, Q, U. Scrivi la targa in maiuscolo e senza spazi.
+- Scrivi il codice in maiuscolo come lo leggi, solo lettere e cifre (es. SWJGM005081RV).
+- Non inventare nulla: se un valore è illeggibile lascia la stringa vuota e mettilo tra i dubbi.
+- In "dubbi" elenca i campi (sigla, codice, targa) di cui non sei sicuro, ad esempio per scrittura a mano poco chiara.
+- In "angoli" indica i 4 angoli del foglio di carta nella foto, in coordinate normalizzate tra 0 e 1 (x rispetto alla larghezza, y rispetto all'altezza dell'immagine), nell'ordine alto-sinistra, alto-destra, basso-destra, basso-sinistra riferiti al verso di lettura del documento, anche se la foto è ruotata.
+
+Formato:
+{"tipo":"RAP|FIR_DIGITALE|FIR_CARTACEO|ALTRO","certezza_tipo":"alta|bassa","sigla":"","codice":"","targa":"","dubbi":[],"angoli":[[x,y],[x,y],[x,y],[x,y]]}`;
+
+async function analyze(jpegDataUrl) {
+  const key = S.get('apikey');
+  if (!key) throw new Error('manca la chiave API nelle impostazioni');
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({
+      model: S.get('model') || DEFAULT_MODEL, max_tokens: 1000, system: PROMPT,
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegDataUrl.split(',')[1] } },
+        { type: 'text', text: 'Analizza il documento e rispondi solo con il JSON.' }
+      ] }]
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || 'errore ' + r.status);
+  const txt = j.content.filter(c => c.type === 'text').map(c => c.text).join('');
+  const m = txt.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('risposta non leggibile');
+  return JSON.parse(m[0]);
+}
+
+/* =========================================================
+   CONTROLLI E FORMATO DEI CAMPI
+   ========================================================= */
+const PLATE_RE = /^[A-HJ-NPR-TV-Z]{2}\d{3}[A-HJ-NPR-TV-Z]{2}$/;
+function normPlate(s) {
+  let p = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let fixed = false;
+  if (p.length === 7) {  // nelle 3 posizioni centrali servono cifre: correggo le confusioni tipiche
+    const a = p.split(''), toD = { O: '0', Q: '0', D: '0', I: '1', L: '1', Z: '2', S: '5', B: '8', G: '6', T: '7' };
+    [2, 3, 4].forEach(i => { if (toD[a[i]]) { a[i] = toD[a[i]]; fixed = true; } });
+    p = a.join('');
+  }
+  return { v: p, ok: PLATE_RE.test(p) && !fixed };
+}
+function normSigla(s) {
+  const t = (s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const m = t.match(/^([A-Z]{1,2})\s*[-–—_.]?\s*(\d{1,5})$/);
+  if (m) return { v: `${m[1]}-${m[2]}`, ok: true };
+  return { v: t, ok: /^[A-Z]{3,}$/.test(t) };  // parola tipo PADANIA: accettata
+}
+function normCode(tipo, s) {
+  const t = (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const re = tipo === 'FIR_DIGITALE' ? /^(SWJGM)(\d{6})([A-Z]{2})$/ : /^(WQFR)(\d{6})([A-Z])$/;
+  const m = t.match(re);
+  if (m) return { v: `${m[1]} ${m[2]}${m[3]}`, ok: true };
+  const pre = tipo === 'FIR_DIGITALE' ? 'SWJGM' : 'WQFR';
+  return { v: t.startsWith(pre) ? `${pre} ${t.slice(pre.length)}` : t, ok: false };
+}
+function sanitize(s) {
+  return s.replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+}
+function fieldsFor(tipo) {
+  if (tipo === 'RAP') return [['sigla', 'Sigla rapportino', 'Es. Y-149 oppure PADANIA'], ['targa', 'Targa Canal Jet', 'Es. FR702AM']];
+  if (tipo === 'FIR_DIGITALE') return [['codice', 'Codice formulario', 'Es. SWJGM 005081RV'], ['targa', 'Targa automezzo', 'Es. DX418DM']];
+  if (tipo === 'FIR_CARTACEO') return [['codice', 'Serie e numero', 'Es. WQFR 010108L'], ['targa', 'Targa automezzo', 'Es. FR702AM']];
+  return [];
+}
+function normField(k, v) {
+  if (k === 'targa') return normPlate(v);
+  if (k === 'sigla') return normSigla(v);
+  return normCode(st.tipo, v);
+}
+
+/* =========================================================
+   STATO DELLA SCANSIONE
+   ========================================================= */
+let pages = [];   // {src: canvas, q: angoli normalizzati, rot: 0-3, out: canvas, thumb}
+let st = {};
+function resetState() { st = { tipo: 'ALTRO', unsure: true, sigla: '', codice: '', targa: '', raw: {}, dubbi: new Set() }; }
+resetState();
+
+function applyResult(r) {
+  st.raw = r || {};
+  st.tipo = TYPES.includes(st.raw.tipo) ? st.raw.tipo : 'ALTRO';
+  st.unsure = st.tipo === 'ALTRO' || st.raw.certezza_tipo === 'bassa';
+  st.dubbi = new Set((st.raw.dubbi || []).map(x => String(x).toLowerCase()));
+  fillFromRaw();
+}
+function fillFromRaw() {
+  ['sigla', 'codice', 'targa'].forEach(k => {
+    const raw = st.raw[k] || '';
+    if (!raw) { st[k] = st[k] || ''; return; }
+    const n = (k === 'codice' && st.tipo === 'ALTRO') ? { v: raw, ok: false } : normField(k, raw);
+    st[k] = n.v;
+    if (!n.ok) st.dubbi.add(k);
+  });
+  fieldsFor(st.tipo).forEach(([k]) => { if (!st[k]) st.dubbi.add(k); });
+}
+function buildName() {
+  if (!TYPES.includes(st.tipo)) return '';
+  const targa = (st.targa || '').toUpperCase().replace(/\s/g, '');
+  const first = st.tipo === 'RAP' ? `RAP ${(st.sigla || '').toUpperCase()}` : (st.codice || '').toUpperCase();
+  return sanitize(`${first} ${targa}`);
+}
+
+/* =========================================================
+   IMMAGINE: caricamento, raddrizzamento prospettico, contrasto
+   ========================================================= */
+function loadToCanvas(file, max) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('immagine non leggibile')); };
+    im.src = url;
+  });
+}
+function scaleCanvas(c, max) {
+  const s = Math.min(1, max / Math.max(c.width, c.height));
+  if (s === 1) return c;
+  const o = document.createElement('canvas'); o.width = Math.round(c.width * s); o.height = Math.round(c.height * s);
+  o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o;
+}
+function solve(A, b) {
+  const n = b.length; A = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < n; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map((r, i) => r[n] / r[i]);
+}
+function homography(from, to) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = from[i], [u, v] = to[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  return solve(A, b);
+}
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function warp(src, qn) {
+  const sw = src.width, sh = src.height;
+  const q = qn.map(([x, y]) => [x * sw, y * sh]);
+  let W = Math.max(dist(q[0], q[1]), dist(q[3], q[2])), H = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+  const k = 2339 / Math.max(W, H);           // lato lungo ≈ 2339 px (A4 a 200 dpi)
+  W = Math.max(50, Math.round(W * k)); H = Math.max(50, Math.round(H * k));
+  const [a, b, c, d, e, f, g, h] = homography([[0, 0], [W, 0], [W, H], [0, H]], q);
+  const sd = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const octx = out.getContext('2d'); const od = octx.createImageData(W, H); const o = od.data;
+  let p = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, p += 4) {
+      const den = g * x + h * y + 1;
+      let sx = (a * x + b * y + c) / den, sy = (d * x + e * y + f) / den;
+      if (sx < 0) sx = 0; else if (sx > sw - 1.001) sx = sw - 1.001;
+      if (sy < 0) sy = 0; else if (sy > sh - 1.001) sy = sh - 1.001;
+      const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0;
+      const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = sd[i00 + ch] + (sd[i10 + ch] - sd[i00 + ch]) * fx;
+        const bot = sd[i01 + ch] + (sd[i11 + ch] - sd[i01 + ch]) * fx;
+        o[p + ch] = top + (bot - top) * fy;
+      }
+      o[p + 3] = 255;
+    }
+  }
+  octx.putImageData(od, 0, 0);
+  return out;
+}
+function enhance(c) {
+  const ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height), d = id.data;
+  const hist = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < d.length; i += 16) { hist[(d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8]++; n++; }
+  let lo = 0, hi = 255, acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * 0.02) { lo = i; break; } }
+  acc = 0;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * 0.70) { hi = i; break; } }  // la carta diventa bianca
+  if (hi - lo < 40) return c;
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) lut[i] = (i - lo) * 255 / (hi - lo);
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  ctx.putImageData(id, 0, 0); return c;
+}
+function rotate90(c) {
+  const o = document.createElement('canvas'); o.width = c.height; o.height = c.width;
+  const x = o.getContext('2d'); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o;
+}
+function renderPage(p) {
+  let c = warp(p.src, p.q);
+  if (S.get('enhance', '1') === '1') c = enhance(c);
+  for (let i = 0; i < p.rot; i++) c = rotate90(c);
+  p.out = c; p.thumb = scaleCanvas(c, 320).toDataURL('image/jpeg', 0.7);
+}
+function validQuad(a) {
+  if (!Array.isArray(a) || a.length !== 4) return null;
+  const q = a.map(p => Array.isArray(p) ? [+p[0], +p[1]] : [NaN, NaN]);
+  if (q.some(([x, y]) => !(x >= -0.05 && x <= 1.05 && y >= -0.05 && y <= 1.05))) return null;
+  const cl = q.map(([x, y]) => [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+  let area = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = cl[i], [x2, y2] = cl[(i + 1) % 4]; area += x1 * y2 - x2 * y1; }
+  return Math.abs(area / 2) > 0.12 ? cl : null;
+}
+
+/* =========================================================
+   FLUSSO: FOTO → ANALISI → VERIFICA
+   ========================================================= */
+async function processPhoto(file, isAdd) {
+  if (!file) return;
+  busy('Preparo l’immagine…');
+  try {
+    const src = await loadToCanvas(file, 3000);
+    let r = null;
+    busy(isAdd ? 'Individuo i bordi della pagina…' : 'Leggo il documento…');
+    try { r = await analyze(scaleCanvas(src, 1568).toDataURL('image/jpeg', 0.85)); }
+    catch (e) { toast('Lettura automatica non riuscita: ' + e.message + '. Puoi compilare a mano.', true); }
+    const page = { src, q: validQuad(r && r.angoli) || DEFAULT_Q, rot: 0 };
+    busy('Raddrizzo la pagina…'); await tick();
+    renderPage(page);
+    if (!isAdd) {
+      pages = [page]; resetState();
+      if (r) applyResult(r); else fillFromRaw();
+      show('vReview');
+    } else {
+      pages.push(page);
+      if (st.tipo === 'ALTRO' && r && TYPES.includes(r.tipo)) applyResult(r);
+    }
+    renderReview();
+  } catch (e) {
+    toast('Errore: ' + e.message, true);
+  } finally { idle(); }
+}
+
+function renderReview() {
+  // pagine
+  const box = $('#pages'); box.innerHTML = '';
+  pages.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'page';
+    d.innerHTML = `<img src="${p.thumb}" alt="Pagina ${i + 1}"><span class="pn">${i + 1}</span>
+      <div class="pbtns"><button data-a="crop">Ritaglia</button><button data-a="rot">Ruota</button>${pages.length > 1 ? '<button data-a="del">Togli</button>' : ''}</div>`;
+    d.querySelector('img').onclick = () => { $('#prevImg').src = p.out.toDataURL('image/jpeg', 0.85); $('#vPreview').classList.remove('hidden'); };
+    d.querySelectorAll('button').forEach(b => b.onclick = async () => {
+      if (b.dataset.a === 'crop') openCrop(i);
+      if (b.dataset.a === 'rot') { busy('Ruoto…'); await tick(); p.rot = (p.rot + 1) % 4; renderPage(p); idle(); renderReview(); }
+      if (b.dataset.a === 'del') { pages.splice(i, 1); renderReview(); }
+    });
+    box.appendChild(d);
+  });
+  const add = document.createElement('label'); add.className = 'addpage'; add.htmlFor = 'inAdd';
+  add.textContent = '+ Aggiungi pagina'; box.appendChild(add);
+
+  // tipo
+  $$('#types button').forEach(b => b.classList.toggle('on', b.dataset.t === st.tipo));
+  $('#types').classList.toggle('need', st.tipo === 'ALTRO');
+  const w = $('#typeWarn');
+  if (st.tipo === 'ALTRO') { w.textContent = 'Non ho riconosciuto il tipo di documento: sceglilo tu.'; w.classList.remove('hidden'); }
+  else if (st.unsure) { w.textContent = 'Tipo riconosciuto con poca sicurezza: controlla che sia giusto.'; w.classList.remove('hidden'); }
+  else w.classList.add('hidden');
+
+  renderFields(); updateName();
+}
+function renderFields() {
+  const box = $('#fields'); box.innerHTML = '';
+  fieldsFor(st.tipo).forEach(([k, label, ph]) => {
+    const w = document.createElement('label');
+    w.className = 'field up' + (st.dubbi.has(k) ? ' dubbio' : '');
+    w.innerHTML = `<span>${label}</span><input autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="${ph}">`;
+    const inp = w.querySelector('input'); inp.value = st[k] || '';
+    inp.addEventListener('input', () => { st[k] = inp.value; st.dubbi.delete(k); w.classList.remove('dubbio'); updateName(); });
+    inp.addEventListener('blur', () => {
+      if (!inp.value.trim()) { st[k] = ''; updateName(); return; }
+      const n = normField(k, inp.value); st[k] = n.v; inp.value = n.v;
+      if (!n.ok) { st.dubbi.add(k); w.classList.add('dubbio'); }
+      updateName();
+    });
+    box.appendChild(w);
+  });
+}
+function updateName() {
+  const n = buildName(), el = $('#fname');
+  const missing = fieldsFor(st.tipo).some(([k]) => !(st[k] || '').trim());
+  if (!n || missing) {
+    el.className = 'fname empty-name';
+    el.textContent = st.tipo === 'ALTRO' ? 'Scegli il tipo di documento' : 'Completa i campi per comporre il nome';
+  } else {
+    el.className = 'fname';
+    el.innerHTML = ''; el.append(n); const s = document.createElement('small'); s.textContent = '.pdf'; el.append(s);
+  }
+  const hasDoubt = fieldsFor(st.tipo).some(([k]) => st.dubbi.has(k));
+  $('#doubtNote').classList.toggle('hidden', !hasDoubt);
+}
+
+/* ---------- ritaglio manuale ---------- */
+let cropPage = null, cropQ = null;
+function openCrop(i) {
+  cropPage = pages[i]; cropQ = cropPage.q.map(p => [...p]);
+  const img = $('#cropImg');
+  img.onload = layoutCrop;
+  img.src = scaleCanvas(cropPage.src, 1600).toDataURL('image/jpeg', 0.8);
+  $('#vCrop').classList.remove('hidden');
+}
+function layoutCrop() {
+  const area = $('#cropArea').getBoundingClientRect(), img = $('#cropImg');
+  if (!img.naturalWidth) return;
+  const ar = img.naturalWidth / img.naturalHeight;
+  let w = area.width - 40, h = w / ar;
+  if (h > area.height - 40) { h = area.height - 40; w = h * ar; }
+  const stg = $('#cropStage'); stg.style.width = w + 'px'; stg.style.height = h + 'px';
+  $('#cropSvg').setAttribute('viewBox', `0 0 ${w} ${h}`);
+  drawCrop();
+}
+function drawCrop() {
+  const stg = $('#cropStage'), w = stg.clientWidth, h = stg.clientHeight;
+  $('#cropPoly').setAttribute('points', cropQ.map(([x, y]) => `${x * w},${y * h}`).join(' '));
+  $$('.handle').forEach((el, i) => { el.style.left = cropQ[i][0] * w + 'px'; el.style.top = cropQ[i][1] * h + 'px'; });
+}
+$$('.handle').forEach(el => {
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => {
+    if (!el.hasPointerCapture(e.pointerId)) return;
+    const r = $('#cropStage').getBoundingClientRect(), i = +el.dataset.i;
+    cropQ[i] = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+    drawCrop();
+  });
+});
+window.addEventListener('resize', () => { if (!$('#vCrop').classList.contains('hidden')) layoutCrop(); });
+$('#cropCancel').onclick = () => $('#vCrop').classList.add('hidden');
+$('#cropFull').onclick = () => { cropQ = FULL_Q.map(p => [...p]); drawCrop(); };
+$('#cropOk').onclick = async () => {
+  $('#vCrop').classList.add('hidden'); busy('Raddrizzo la pagina…'); await tick();
+  cropPage.q = cropQ; renderPage(cropPage); idle(); renderReview();
+};
+$('#prevClose').onclick = () => $('#vPreview').classList.add('hidden');
+
+/* =========================================================
+   PDF E SALVATAGGIO
+   ========================================================= */
+function buildPdf() {
+  const { jsPDF } = window.jspdf;
+  let pdf;
+  pages.forEach((p, i) => {
+    const c = p.out, land = c.width > c.height;
+    const wmm = land ? 297 : 210, hmm = wmm * c.height / c.width;
+    const fmt = [wmm, hmm], orient = land ? 'l' : 'p';
+    if (i === 0) pdf = new jsPDF({ unit: 'mm', format: fmt, orientation: orient, compress: true });
+    else pdf.addPage(fmt, orient);
+    pdf.addImage(c.toDataURL('image/jpeg', 0.8), 'JPEG', 0, 0, wmm, hmm);
+  });
+  return pdf.output('blob');
+}
+async function save() {
+  if (!TYPES.includes(st.tipo)) { toast('Scegli il tipo di documento', true); return; }
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  const empty = fieldsFor(st.tipo).find(([k]) => !(st[k] || '').trim());
+  if (empty) { toast(`Compila il campo «${empty[1]}»`, true); return; }
+  const name = buildName();
+  if (fieldsFor(st.tipo).some(([k]) => st.dubbi.has(k))) {
+    const ok = await ask(`Alcuni campi sono ancora evidenziati in giallo. Salvo come «${name}.pdf»?`,
+      [['Sì, salva', true, 'primary'], ['Torno a controllare', false]]);
+    if (!ok) return;
+  }
+  busy('Creo il PDF…'); await tick();
+  let blob;
+  try { blob = buildPdf(); } catch (e) { idle(); toast('PDF non creato: ' + e.message, true); return; }
+  await doUpload(blob, name + '.pdf', 'fail');
+}
+async function doUpload(blob, fileName, behavior) {
+  busy('Carico su OneDrive…');
+  try {
+    const item = await uploadPdf(blob, fileName, behavior);
+    await idbDel('pending').catch(() => {});
+    idle(); addRecent(item.name || fileName);
+    toast('Salvato su OneDrive: ' + (item.name || fileName));
+    pages = []; resetState(); show('vHome');
+  } catch (e) {
+    idle();
+    if (e.needLogin) {
+      try { await idbSet('pending', { blob, fileName }); } catch {}
+      const go = await ask('Per salvare serve accedere a Microsoft. Il PDF resta pronto e verrà caricato subito dopo l’accesso.',
+        [['Accedi', true, 'primary'], ['Annulla', false]]);
+      if (go) login(); else idbDel('pending').catch(() => {});
+      return;
+    }
+    if (e.conflict) {
+      const v = await ask(`Nella cartella esiste già «${fileName}».`,
+        [['Salva con un nome diverso', 'rename', 'primary'], ['Sostituisci il file esistente', 'replace'], ['Annulla', null]]);
+      if (v) doUpload(blob, fileName, v);
+      return;
+    }
+    toast('Salvataggio non riuscito: ' + e.message, true);
+  }
+}
+
+/* ---------- elenco ultimi salvataggi ---------- */
+function addRecent(n) {
+  let list = []; try { list = JSON.parse(S.get('recent', '[]')); } catch {}
+  list.unshift({ n, t: Date.now() }); S.set('recent', JSON.stringify(list.slice(0, 15))); renderRecent();
+}
+function renderRecent() {
+  let list = []; try { list = JSON.parse(S.get('recent', '[]')); } catch {}
+  const ul = $('#recent'); ul.innerHTML = '';
+  if (!list.length) { ul.innerHTML = '<li class="empty">Nessun documento salvato da questo telefono.</li>'; return; }
+  list.forEach(x => {
+    const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = x.n;
+    const s = document.createElement('small'); const d = new Date(x.t);
+    s.textContent = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    li.append(b, s); ul.appendChild(li);
+  });
+}
+
+/* ---------- stato del collegamento ---------- */
+async function refreshStatus() {
+  const el = $('#status');
+  const set = (cls, text, btn, fn) => {
+    el.className = 'status ' + cls; el.innerHTML = '';
+    const s = document.createElement('span'); s.textContent = text; el.appendChild(s);
+    if (btn) { const b = document.createElement('button'); b.textContent = btn; b.onclick = fn; el.appendChild(b); }
+  };
+  if (!S.get('client') || !S.get('folder')) return set('warn', 'Completa le impostazioni per collegare OneDrive.', 'Apri', () => { fillSettings(); show('vSettings'); });
+  const tok = await getToken();
+  if (!tok) return set('warn', 'OneDrive non collegato.', 'Accedi', login);
+  set('ok', `Salvo in OneDrive › ${folderPath()}` + (S.get('apikey') ? '' : ' (lettura automatica disattivata: manca la chiave API)'));
+}
+
+/* ---------- impostazioni ---------- */
+function fillSettings() {
+  $('#sClient').value = S.get('client'); $('#sTenant').value = S.get('tenant'); $('#sFolder').value = S.get('folder');
+  $('#sKey').value = S.get('apikey'); $('#sModel').value = S.get('model') || DEFAULT_MODEL;
+  $('#sEnhance').checked = S.get('enhance', '1') === '1';
+  $('#sRedirect').textContent = redirectUri();
+}
+function storeSettings() {
+  const prevClient = S.get('client'), prevTenant = S.get('tenant');
+  S.set('client', $('#sClient').value.trim()); S.set('tenant', $('#sTenant').value.trim());
+  S.set('folder', $('#sFolder').value.trim()); S.set('apikey', $('#sKey').value.trim());
+  S.set('model', $('#sModel').value.trim() || DEFAULT_MODEL); S.set('enhance', $('#sEnhance').checked ? '1' : '0');
+  if (prevClient !== S.get('client') || prevTenant !== S.get('tenant')) logout();
+}
+
+/* ---------- eventi ---------- */
+$('#inPhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; processPhoto(f, false); };
+$('#inAdd').onchange = e => { const f = e.target.files[0]; e.target.value = ''; processPhoto(f, true); };
+$$('#types button').forEach(b => b.onclick = () => {
+  st.tipo = b.dataset.t; st.unsure = false;
+  st.dubbi = new Set((st.raw.dubbi || []).map(x => String(x).toLowerCase()));
+  if (st.raw.codice) st.codice = '';
+  fillFromRaw(); renderReview();
+});
+$('#btnSave').onclick = save;
+$('#btnSettings').onclick = () => { fillSettings(); show('vSettings'); };
+$('#btnBack').onclick = async () => {
+  if (view === 'vReview') {
+    const ok = await ask('Scarto questa scansione?', [['Sì, scarta', true, 'primary'], ['No, continuo', false]]);
+    if (!ok) return; pages = []; resetState();
+  }
+  show('vHome'); refreshStatus();
+};
+$('#btnSaveSettings').onclick = () => { storeSettings(); toast('Impostazioni salvate'); show('vHome'); refreshStatus(); };
+$('#btnLogin').onclick = () => { storeSettings(); login(); };
+$('#btnLogout').onclick = () => { logout(); toast('Disconnesso da OneDrive'); };
+$('#btnCheck').onclick = () => { storeSettings(); checkFolder(); };
+$('#btnCopyRedirect').onclick = async () => {
+  try { await navigator.clipboard.writeText(redirectUri()); toast('Indirizzo copiato'); } catch { toast('Copia non riuscita: selezionalo a mano', true); }
+};
+
+/* ---------- avvio ---------- */
+(async () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try { await handleRedirect(); } catch (e) { toast('Accesso non riuscito: ' + e.message, true); }
+  renderRecent();
+  await refreshStatus();
+  try {
+    const p = await idbGet('pending');
+    if (p && p.blob && await getToken()) { toast('Riprendo il caricamento di ' + p.fileName); await doUpload(p.blob, p.fileName, 'fail'); }
+  } catch {}
+})();
+</script>
+</body>
+</html>
